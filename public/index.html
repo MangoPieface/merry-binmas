@@ -17,7 +17,7 @@
 <meta property="og:image" content="https://merrybinmas.uk/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas tip.">
+<meta property="og:image:alt" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas fiver.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Merry Binmas">
 <meta name="twitter:description" content="Find your last bin day before Christmas and have a fiver ready for the crew.">
@@ -25,7 +25,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Merry Binmas","url":"https://merrybinmas.uk/","inLanguage":"en-GB"},{"@type":"WebApplication","name":"Merry Binmas","url":"https://merrybinmas.uk/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","description":"Find your last black bin and recycling collection before Christmas from your UK postcode, so you can tip your bin crew.","offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"areaServed":"GB"}]}</script>
 <meta property="og:title" content="Merry Binmas">
 <meta property="og:url" content="https://merrybinmas.uk">
-<meta property="og:description" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas tip. Find your last bin day before Christmas.">
+<meta property="og:description" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas fiver. Find your last bin day before Christmas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&family=Caveat:wght@600;700&display=swap">
@@ -49,9 +49,11 @@ button,input,select{font:inherit;font-size:16px}
 .hero{position:relative;min-height:calc(100svh - 80px);display:flex;align-items:center;padding:48px 0 40px}
 .hero .wrap{width:100%}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:center}
-@media(max-width:880px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:20px}.hero{min-height:0;padding-top:28px}.art svg{max-width:230px;margin-bottom:-22px}.lede{font-size:16px}}
+@media(max-width:880px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:14px}.hero{min-height:0;padding-top:18px}.art svg{max-width:120px!important;margin-bottom:-12px!important}.lede{font-size:16px}.hero h1{font-size:clamp(32px,9.4vw,44px)!important}.kicker{font-size:19px;margin:10px 0 12px}.mark{font-size:17px;margin-bottom:10px}.card h2{font-size:23px}}
 .hero h1{font-size:clamp(42px,6.6vw,84px);text-transform:none;margin:0 0 6px}
 .hero h1 .r{color:var(--red)}
+.mark{font:400 20px "Archivo Black",sans-serif;margin:0 0 14px;display:inline-block;border:3px solid var(--ink);padding:4px 10px;transform:rotate(-2deg);background:#fff}
+.mark span{color:var(--red)}
 .hero h1 .g{color:var(--green)}
 .or{font:700 clamp(30px,4vw,44px)/1 Caveat,cursive;color:var(--soft);display:inline-block;transform:rotate(-4deg);margin:2px 0 4px 6px}
 .kicker{display:inline-block;background:var(--ink);color:var(--paper);font:400 clamp(20px,2.6vw,30px)/1.1 "Archivo Black",sans-serif;padding:8px 14px;transform:rotate(-1.5deg);margin:14px 0 22px}
@@ -71,9 +73,10 @@ button,input,select{font:inherit;font-size:16px}
 <section class="hero" id="top">
   <div class="wrap">
     <div>
+      <p class="mark">Merry <span>Bin</span>mas</p>
       <h1><span class="g">Bins put back neatly,</span><br><span class="or">or…</span><br><span class="r">lobbed at the wall?</span></h1>
-      <p class="kicker">The difference is a <em>Christmas tip.</em></p>
-      <p class="lede">Fine, they'd never actually do that. Probably. Pop in your postcode to find your last black bin and recycling days before Christmas, then have a fiver ready.</p>
+      <p class="kicker">The difference is a <em>Christmas fiver.</em></p>
+      <p class="lede">Pop in your postcode to find your last black bin and recycling days before Christmas, then have a fiver ready for the crew. (Fine, they'd never actually lob your bins. Probably.)</p>
     </div>
     <div class="art">
       <svg viewBox="0 0 520 550" role="img" aria-label="Hand-printed drawing of a black bin and a recycling bin in Santa hats, with a five pound note tucked in a bow">
@@ -123,7 +126,7 @@ button,input,select{font:inherit;font-size:16px}
         </g>
       </svg>
       <div id="tool"></div>
-      <p class="unoff"><span id="cd"></span> Your postcode is only used to look up bin dates.</p>
+      <p class="unoff"><span id="cd"></span> Your postcode is only used to look up your bin dates.</p>
     </div>
   </div>
 </section>
@@ -168,8 +171,10 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px var(--sun)}
 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
 .small{font-size:14px;color:var(--soft);margin-top:14px}
 .small a{color:var(--ink)}
+.trust{font-size:14px;color:var(--soft);margin:10px 0 0!important}
 .start{position:absolute;right:10px;top:-32px;font:700 26px Caveat,cursive;color:var(--green);transform:rotate(4deg);pointer-events:none}
-@media(max-width:560px){.start{display:none}}
+@media(max-width:560px){.trust{font-size:14px;color:var(--soft);margin:10px 0 0!important}
+.start{display:none}}
 </style>
 
 <style>
@@ -256,10 +261,11 @@ const councilLinkHtml = url => url ? `<p><a href="${esc(url)}" target="_blank" r
 
 function start(err){
   const saved = store.get();
-  view(`<h2>When's my tip day?</h2>
+  view(`<h2>When's my last bin day before Christmas?</h2>
     <form id="pc"><label for="postcode">Your postcode</label>
     <div class="row"><input id="postcode" name="postcode" autocomplete="postal-code" placeholder="BS1 4DJ" required maxlength="8">
     <button class="btn" type="submit">Find my bin days</button></div></form>
+    <p class="trust">Free and unofficial. Uses your council's own published dates.</p>
     ${saved ? `<p class="small">Last time: <a href="#" id="again">${esc(saved.label)}</a> · <a href="#" id="forget">forget it</a></p>` : ''}
     ${err ? errBox(err) : ''}`);
   $('#pc').addEventListener('submit', e => { e.preventDefault(); findAddresses($('#postcode').value); });

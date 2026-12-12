@@ -1,6 +1,6 @@
 # Merry Binmas (merrybinmas.uk)
 
-Find your last black bin and recycling collection before Christmas, and have a fiver ready for the crew.
+Find your last black bin and recycling collection before Christmas, and have a fiver ready for your refuse collectors.
 
 One Cloudflare Worker serves the static page (`public/`) and a small proxy (`src/worker.js`) for the WhenIsBins API.
 
@@ -41,7 +41,7 @@ Every upstream call sends `X-Agent: merry-binmas`.
 
 ## How the tip day is chosen
 
-From `result.collections[]`: skip `subscription_required` services (garden waste). For each remaining service, take its last published date from today to 24 December. The tip day is the latest of the black bin and recycling crews. Every crew's last day is listed, because they are often different teams.
+From `result.collections[]`: skip `subscription_required` services (garden waste). For each remaining service, take its last published date from today to 24 December. The tip day is the latest of the black bin and recycling collections. Each team's last day is listed, because they are often different teams.
 
 Only published dates are used. WhenIsBins asks apps not to extend dates, move them for bank holidays, or expand the council's schedule wording. If a council's dates stop before Christmas, the page says so and links to the council.
 

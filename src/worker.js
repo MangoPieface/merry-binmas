@@ -5,6 +5,7 @@
 
 const API = "https://whenisbins.com/v1";
 const LOOKUP_FIELDS = ["postcode", "property", "property_id", "street", "locality", "normal_weekday", "property_type"];
+const MAX_LEN = { property: 300, property_id: 128, street: 200, locality: 200 };
 const PASS_HEADERS = ["content-type", "retry-after", "etag", "location", "x-lookup-cursor"];
 
 export default {
@@ -21,7 +22,7 @@ export default {
         if (!/^[A-Za-z0-9 ]{5,8}$/.test(postcode)) return json({ detail: "Please enter a full UK postcode." }, 400);
         const qs = new URLSearchParams({ postcode });
         const q = url.searchParams.get("q");
-        if (q) qs.set("q", q.slice(0, 80));
+        if (q) qs.set("q", q.slice(0, 100));
         return upstream(env, `/addresses?${qs}`);
       }
 
@@ -30,7 +31,7 @@ export default {
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== "object") return json({ detail: "Bad request." }, 400);
         const clean = {};
-        for (const k of LOOKUP_FIELDS) if (typeof body[k] === "string" && body[k].trim()) clean[k] = body[k].trim().slice(0, 120);
+        for (const k of LOOKUP_FIELDS) if (typeof body[k] === "string" && body[k].trim()) clean[k] = body[k].trim().slice(0, MAX_LEN[k] || 40);
         if (body.allow_postcode_representative === true) clean.allow_postcode_representative = true;
         if (!clean.postcode) return json({ detail: "Postcode missing." }, 400);
         const key = request.headers.get("Idempotency-Key") || crypto.randomUUID();
@@ -65,8 +66,9 @@ async function upstream(env, path, init = {}) {
   const headers = new Headers(init.headers || {});
   headers.set("X-Agent", env.AGENT_NAME || "merry-binmas");
   headers.set("Accept", "application/json");
-  // Assumption: bearer token. Check the auth format in the WhenIsBins docs before setting the secret.
-  if (env.WHENISBINS_TOKEN) headers.set("Authorization", `Bearer ${env.WHENISBINS_TOKEN}`);
+  // Optional free token from hello@whenisbins.com: `wrangler secret put WHENISBINS_API_TOKEN`
+  const token = env.WHENISBINS_API_TOKEN || env.WHENISBINS_TOKEN;
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   const res = await fetch(API + path, { ...init, headers });
   const out = new Headers({ "Cache-Control": "private, no-store" });
   for (const h of PASS_HEADERS) { const v = res.headers.get(h); if (v) out.set(h, v); }

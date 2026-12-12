@@ -33,7 +33,7 @@ Every upstream call sends `X-Agent: merry-binmas`.
 
 ## Things to check before launch
 
-- **Rate limits.** All traffic leaves from Cloudflare, so WhenIsBins sees few networks. The anonymous limit is 60 lookups a minute. If the site gets shared widely, get a token and set it with `wrangler secret put WHENISBINS_TOKEN`. The Worker sends it as `Authorization: Bearer`. Confirm that format in their docs first.
+- **Rate limits.** All traffic leaves from Cloudflare, so WhenIsBins sees few networks. The anonymous limit is 60 lookups a minute. If the site gets shared widely, request a free token from hello@whenisbins.com and set it with `wrangler secret put WHENISBINS_API_TOKEN`. The Worker sends it as `Authorization: Bearer`, as their guide says.
 - **Polling, not /wait.** The page polls `GET /lookups/{id}` instead of the long-poll `/wait` endpoint. `/wait` allows only 4 waits per source IP, and every visitor shares the Worker's IPs.
 - **Commercial use.** WhenIsBins asks commercial users to email hello@whenisbins.com first. Adding ads or sponsors would count.
 - **Attribution.** The result card links the council's `source_url`, as the guide asks.
@@ -41,7 +41,22 @@ Every upstream call sends `X-Agent: merry-binmas`.
 
 ## How the tip day is chosen
 
-From `result.collections[]`: skip `subscription_required` services (garden waste). For each remaining service, take its last date from today to 24 December. The tip day is the latest of the black bin and recycling crews. Every crew's last day is listed, because they are often different teams.
+From `result.collections[]`: skip `subscription_required` services (garden waste). For each remaining service, take its last published date from today to 24 December. The tip day is the latest of the black bin and recycling crews. Every crew's last day is listed, because they are often different teams.
+
+Only published dates are used. WhenIsBins asks apps not to extend dates, move them for bank holidays, or expand the council's schedule wording. If a council's dates stop before Christmas, the page says so and links to the council.
+
+## WhenIsBins rules this site follows
+
+- Branches on `problem` codes, never on wording, with friendly copy for each.
+- `unavailable_candidates` are shown but can't be picked.
+- `input_options`: search with `q`, "not listed" switches to free text (the `not_listed_value` is never sent), council help text shown.
+- `normal_weekday` and `property_type` use the exact enum values.
+- Neighbour dates (`allow_postcode_representative`) only after the person taps to agree, and only when `postcode_representative` is `opt_in`.
+- "Try nearby addresses" after `property_dates_unavailable` is also opt-in and clearly labelled.
+- Shows `address_match`, `date_confidence`, completeness and `notes` caveats beside the date. Weekdays come from `by_date`.
+- Saves `property_id` on the device only when the person taps "Remember", never for neighbour answers.
+- Offers `calendar_url` as given, if present.
+- Polls the lookup snapshot every 5s+, honours `Retry-After`, reuses the Idempotency-Key on retry.
 
 ## Preview mode
 

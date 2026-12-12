@@ -244,6 +244,27 @@ function view(html){ tool.innerHTML = `<div class="card">${html}</div>`; if (fir
 function errBox(msg, link){ return `<p class="err" role="alert">${esc(msg)}${link ? ` <a href="${esc(link)}" target="_blank" rel="noopener">Check your council's site</a>.` : ''}</p>`; }
 function loading(msg){ view(`<div class="spin" role="status"><i></i><div><b>${esc(msg)}</b><div class="muted" id="prog">This can take up to a minute for some councils.</div></div></div>`); }
 
+// ---- simple routing so the back button steps through the page, not off it ----
+let popping = false;
+function nav(step){
+  if (popping) return;
+  try {
+    const url = step === 'start' ? location.pathname + location.search : '#' + step;
+    if (history.state?.step === step) history.replaceState({ step }, '', url);
+    else history.pushState({ step }, '', url);
+  } catch {}
+}
+addEventListener('popstate', e => {
+  const step = e.state?.step || 'start';
+  popping = true;
+  try {
+    if (step === 'result' && ctx.last) showResult(ctx.last.result, ctx.last.label, true, ctx.last.fromStore);
+    else if ((step === 'address' || step === 'problem') && ctx.a) chooseAddress();
+    else start();
+  } finally { popping = false; }
+  tool.scrollIntoView({ block: 'nearest' });
+});
+
 // Friendly words for WhenIsBins problem codes. Branch on the code, never on their wording.
 const PROBLEMS = {
   invalid_postcode: ["That doesn't look like a postcode", 'Check it and try again. It needs to be a full UK postcode, like BS1 4DJ.'],
@@ -264,6 +285,7 @@ const RETRY_LATER = ['council_site_maintenance', 'council_site_unavailable', 'ra
 const councilLinkHtml = url => url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener"><b>Check your council's bin day page</b></a></p>` : '';
 
 function start(err){
+  nav('start');
   const saved = store.get();
   view(`<h2>When's my last bin day before Christmas?</h2>
     <form id="pc"><label for="postcode">Your postcode</label>
@@ -280,6 +302,7 @@ function start(err){
 }
 
 function showProblem(p, extra = {}){
+  nav('problem');
   const code = p.problem || '';
   const [title, msg] = PROBLEMS[code] || ["We couldn't get your dates", "Your council's site didn't give us an answer."];
   const link = p.council?.lookup_url || p.result?.council?.lookup_url || ctx.a?.council?.lookup_url;
@@ -323,6 +346,7 @@ const HOME_TYPES = [
 ];
 
 function chooseAddress(){
+  nav('address');
   const a = ctx.a;
   let need = FIELDS[a.required_input] || ['property'];
   if (need.includes('property_id') && (a.candidates_source === 'unavailable' || !(a.candidates || []).length)) need = ['property'];
@@ -534,6 +558,7 @@ function tipDays(result){
 }
 
 function showResult(result, label, quiet, fromStore){
+  nav('result');
   // Weekdays come from WhenIsBins' by_date, as their docs ask
   const wk = Object.fromEntries((result.by_date || []).map(d => [d.date, d.weekday]));
   const say = d => (wk[d] || parse(d).toLocaleDateString('en-GB', { weekday: 'long' })) + ' ' + parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -542,6 +567,7 @@ function showResult(result, label, quiet, fromStore){
   if (!pre.tip && ctx.nb) return lookupProblem({ problem: 'property_dates_unavailable', council: result.council });
   const near = ctx.nb?.current || null;
   if (near) { label = ctx.nb.original; track('nearby_ok', { tried: ctx.nb.tried }); ctx.nb = null; }
+  ctx.last = { result, label, fromStore };
   const rep = result.address_match === 'postcode_representative';
   const exactish = !near && !rep && !result.provisional;
   const { list, tip, horizon, shortService } = tipDays(result);
@@ -710,6 +736,7 @@ if (GA_ID && !DEMO) {
   if (c === 'yes') loadGA(); else if (c !== 'no') askConsent();
 }
 
+try { history.replaceState({ step: 'start' }, '', location.pathname + location.search); } catch {}
 start();
 }
 </script>

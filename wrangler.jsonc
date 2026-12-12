@@ -1,0 +1,15 @@
+{
+  // Merry Binmas: static page + tiny API proxy on Cloudflare Workers
+  "name": "merry-binmas",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "AGENT_NAME": "merry-binmas"
+  }
+  // Optional: `wrangler secret put WHENISBINS_TOKEN` once you have a free token
+}

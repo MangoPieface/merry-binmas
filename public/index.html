@@ -49,7 +49,7 @@ button,input,select{font:inherit;font-size:16px}
 .hero{position:relative;min-height:calc(100svh - 80px);display:flex;align-items:center;padding:48px 0 40px}
 .hero .wrap{width:100%}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:center}
-@media(max-width:880px){.hero .wrap{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}.hero{min-height:0!important;padding-top:18px!important}.lede{font-size:16px!important}.hero h1{font-size:clamp(32px,9.4vw,44px)!important}.kicker{font-size:19px!important;margin:10px 0 12px!important}.aside{font-size:21px!important;margin:-6px 0 8px!important}.art svg{max-width:110px!important;margin:0 auto -10px!important}.mark{font-size:17px!important;margin-bottom:10px!important}.card h2{font-size:20px!important}.card{padding:16px!important}}
+@media(max-width:880px){.hero .wrap{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}.hero{min-height:0!important;padding-top:18px!important}.lede{font-size:17px!important}.hero h1{font-size:clamp(32px,9.4vw,44px)!important}.kicker{font-size:19px!important;margin:10px 0 12px!important}.aside{font-size:21px!important;margin:-6px 0 8px!important}.art svg{max-width:110px!important;margin:0 auto -10px!important}.mark{font-size:17px!important;margin-bottom:10px!important}.card h2{font-size:20px!important}.card{padding:16px!important}}
 .hero h1{font-size:clamp(42px,6.6vw,84px);text-transform:none;margin:0 0 6px}
 .hero h1 .r{color:var(--red)}
 .mark{font:400 20px "Archivo Black",sans-serif;margin:0 0 14px;display:inline-block;border:3px solid var(--ink);padding:4px 10px;transform:rotate(-2deg);background:#fff}
@@ -59,7 +59,9 @@ button,input,select{font:inherit;font-size:16px}
 .kicker{display:inline-block;background:var(--ink);color:var(--paper);font:400 clamp(20px,2.6vw,30px)/1.1 "Archivo Black",sans-serif;padding:8px 14px;transform:rotate(-1.5deg);margin:14px 0 22px}
 .kicker em{font-style:normal;color:var(--sun)}
 .aside{font:700 24px/1 Caveat,cursive;color:var(--soft);margin:-10px 0 16px;transform:rotate(-1.5deg)}
-.lede{font-size:clamp(17px,1.8vw,20px);max-width:30em;margin:0}
+.lede{font-size:clamp(18px,2vw,22px);line-height:1.45;max-width:28em;margin:0}
+.lede b{font-weight:800}
+.ast{color:var(--red);text-decoration:none;font-size:.55em;vertical-align:super;margin-left:2px}
 .art{position:relative}
 .art svg{width:78%;max-width:400px;height:auto;display:block;margin:0 auto -34px;position:relative;z-index:1}
 .note{position:absolute;font:700 26px/1 Caveat,cursive;color:var(--red)}
@@ -75,10 +77,9 @@ button,input,select{font:inherit;font-size:16px}
   <div class="wrap">
     <div>
       <p class="mark">Merry <span>Bin</span>mas</p>
-      <h1><span class="g">Bins put back neatly,</span><br><span class="or">or…</span><br><span class="r">lobbed at the wall?</span></h1>
+      <h1><span class="g">Bins put back neatly,</span><br><span class="or">or…</span><br><span class="r">lobbed at the wall?<a href="#small" class="ast" aria-label="See the small print">*</a></span></h1>
       <p class="kicker">The difference is a <em>Christmas fiver.</em></p>
-      <p class="aside">(they'd never actually lob your bins… probably)</p>
-      <p class="lede">Pop in your postcode to find your last black bin and recycling days before Christmas. Your crew turns up in sleet, gales and the week your recycling is mostly Amazon boxes, so have a fiver ready to say thanks for all the hard work.</p>
+      <p class="lede">Your bin crew turns up in sleet, gales and the week your recycling is mostly Amazon boxes. <b>A fiver on their last visit before Christmas is a proper thank you for all that hard work.</b></p>
     </div>
     <div class="art">
       <svg viewBox="0 0 520 550" role="img" aria-label="Hand-printed drawing of a black bin and a recycling bin in Santa hats, with a five pound note tucked in a bow">
@@ -189,6 +190,7 @@ footer a{color:var(--ink)}
 .consent .btn{min-height:44px;padding:8px 16px;font-size:15px}
 </style>
 <footer><div class="wrap">
+  <span id="small">*They'd never actually lob your bins. Probably.</span>
   <span>Merry Binmas is unofficial. Not run by any council, waste company or bin crew.</span>
   <span>Some councils limit gifts to crews, so a card works too. Real crews never knock asking for tips.</span>
   <span>Bin dates from your council via <a href="https://whenisbins.com">WhenIsBins</a>.</span>

@@ -159,6 +159,9 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px var(--sun)}
 .crews .tip{background:var(--sun)}
 .caveat{background:var(--sun);border:2px solid var(--ink);border-radius:4px;padding:10px 14px;font-size:15px}
 .hint{font-size:15px;color:var(--soft);margin:-4px 0 16px!important}
+.ask{border:2px dashed var(--ink);border-radius:4px;padding:12px 14px;margin:0 0 14px}
+.ask p{margin:0 0 8px!important}
+.ask .btn{min-height:44px;padding:8px 14px;font-size:15px}
 .trad{font:700 26px/1.1 Caveat,cursive;color:var(--green);transform:rotate(-1.5deg);margin:6px 0 14px!important}
 #bigdate{cursor:pointer}
 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
@@ -245,7 +248,7 @@ function start(err){
 
 let ctx = {};
 async function findAddresses(raw){
-  ctx.fb = null;
+  ctx.fb = null; ctx.freq = null; ctx.lastNb = null;
   const postcode = raw.toUpperCase().replace(/\s+/g, ' ').trim();
   loading('Finding your council…');
   track('postcode_search');
@@ -417,23 +420,21 @@ async function fromSaved(saved){
 // Gap in days between two YYYY-MM-DD dates
 const gap = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 
-// Usual collection interval for a service: from its dates, else from its schedule text
+// Usual collection interval for a service, from the gaps between its published dates.
+// (WhenIsBins asks apps not to expand the council's schedule wording, so we don't read it.)
 function intervalOf(c, all){
   const diffs = [];
   for (let k = 1; k < all.length; k++) diffs.push(gap(all[k - 1], all[k]));
   const usual = [7, 14, 21, 28].map(n => [n, diffs.filter(d => Math.abs(d - n) <= 1).length]).sort((x, y) => y[1] - x[1])[0];
   if (usual && usual[1]) return usual[0];
-  const txt = JSON.stringify(c.schedule || '').toLowerCase();
-  if (/fortnight|every other|alternate|biweekly|every 2 weeks/.test(txt)) return 14;
-  if (/weekly|every week|each week/.test(txt)) return 7;
-  return null;
+  return ctx.freq?.[c.name] || null;              // the person told us
 }
 
 function tipDays(result){
   const from = ymd(today), to = ymd(xmas);
   const fullHorizon = result.date_completeness === 'full_horizon';
   const crews = new Map();
-  let unsure = false;
+  const ask = [];
   for (const c of result.collections || []) {
     if (c.subscription_required) continue;                 // skip paid garden waste
     const all = [...new Set(c.dates || [])].sort();
@@ -451,21 +452,22 @@ function tipDays(result){
           d = n;
           if (d >= from) { last = d; projected = true; }
         }
-      } else unsure = true;
+      } else ask.push(c.name);
     }
     if (last) crews.set(c.name, { name: c.name, type: c.waste_type, last, projected });
   }
   const list = [...crews.values()].sort((a, b) => a.last.localeCompare(b.last));
   const main = list.filter(c => /refuse|residual|general|rubbish|recycl|mixed|paper|glass|plastic|can/i.test(c.type + ' ' + c.name));
-  return { list, tip: (main.length ? main : list).at(-1) || null, unsure };
+  return { list, tip: (main.length ? main : list).at(-1) || null, ask };
 }
 
-function showResult(result, label){
-  const nb = ctx.fb?.current || null;
-  if (nb) { label = ctx.fb.original; track('neighbour_fallback_ok', { tried: ctx.fb.tried }); ctx.fb = null; }
+function showResult(result, label, quiet){
+  const nb = ctx.fb?.current || (quiet ? ctx.lastNb : null) || null;
+  ctx.lastNb = nb;
+  if (nb && ctx.fb) { label = ctx.fb.original; track('neighbour_fallback_ok', { tried: ctx.fb.tried }); ctx.fb = null; }
   const rep = result.address_match === 'postcode_representative' || !!nb;
   if (result.property_id && !result.provisional && !rep) store.set({ token: result.property_id.replace(/^p:/, ''), label: label || 'your address' });
-  const { list, tip, unsure } = tipDays(result);
+  const { list, tip, ask } = tipDays(result);
   const council = result.council || {};
   const src = result.source_url || council.lookup_url;
   if (!tip) {
@@ -478,7 +480,9 @@ function showResult(result, label){
   }
   const pattern = list.some(c => c.projected)
     ? `<p class="caveat"><b>Worked out from your usual pattern.</b> Your council only publishes dates a little way ahead, so dates marked likely follow your normal schedule. Christmas can shuffle things, so check your council's page nearer the time.</p>`
-    : unsure ? `<p class="caveat"><b>There may be a later one.</b> Your council only shows the next collection, so check its page nearer Christmas.</p>` : '';
+    : '';
+  const askHtml = ask.map(n => `<div class="ask"><p><b>Quick one:</b> your council only gave us one date for the ${esc(n)}. How often is it collected?</p>
+      <div class="actions"><button class="btn ghost freq" data-n="${esc(n)}" data-d="7">Weekly</button><button class="btn ghost freq" data-n="${esc(n)}" data-d="14">Fortnightly</button><button class="btn ghost freq" data-n="${esc(n)}" data-d="21">Every 3 weeks</button></div></div>`).join('');
   const caveat = nb ? `<p class="caveat"><b>We've done our best.</b> Your council had no dates for your exact address, so these are for <b>${esc(nb.label)}</b>. If that's on your road, we can be pretty sure it's your day too.</p>`
       : rep ? `<p class="small"><b>Heads up:</b> these are a neighbouring house's dates on your postcode. ${esc(result.notes || '')}</p>` : '';
   const n = daysTo(tip.last);
@@ -488,7 +492,7 @@ function showResult(result, label){
   view(`<p class="muted">${esc(label || '')}</p>
     <h2>${tip.projected ? 'Most likely, have a fiver ready on' : 'Have a fiver ready on'}</h2>
     <p class="big" id="bigdate" title="Go on, tap it">${esc(nice(tip.last))}</p><p class="muted" style="margin-top:-6px">(go on, tap the date)</p>
-    ${caveat}${pattern}
+    ${caveat}${askHtml}${pattern}
     <p><b>${when}</b> Last collection before Christmas. Bin dignity is on the line.</p>
     <p class="trad">Tipping the bin crew is a good old Christmas tradition. Let's not be the generation that binned it.</p>
     ${list.length > 1 ? `<ul class="crews">${list.map(c => `<li class="${c === tip ? 'tip' : ''}"><span>${esc(c.name)} crew</span><b>${esc(nice(c.last))}${c.projected ? ' (likely)' : ''}</b></li>`).join('')}</ul><p class="muted">Different crews? Catch each one on their last visit.</p>` : ''}
@@ -498,8 +502,13 @@ function showResult(result, label){
     <p class="small">Dates from ${esc(council.name || 'your council')}${result.retrieved_at ? ', checked ' + esc(new Date(result.retrieved_at).toLocaleDateString('en-GB', { day:'numeric', month:'short' })) : ''}. Christmas schedules can change.${src ? ` <a href="${esc(src)}" target="_blank" rel="noopener">See your council's page</a>.` : ''}</p>`);
   $('#cal').addEventListener('click', () => calendar(list.length > 1 ? list : [tip]));
   $('#bigdate').addEventListener('click', confetti);
-  tool.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  confetti();
+  if (!quiet) tool.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  if (!quiet) confetti();
+  tool.querySelectorAll('.freq').forEach(b => b.addEventListener('click', () => {
+    ctx.freq = { ...(ctx.freq || {}), [b.dataset.n]: Number(b.dataset.d) };
+    track('frequency_answered', { days: Number(b.dataset.d) });
+    showResult(result, label, true);
+  }));
   $('#share').addEventListener('click', share);
   $('#re').addEventListener('click', () => start());
 }

@@ -157,6 +157,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px var(--sun)}
 .crews li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border:2px solid var(--ink);border-radius:4px;padding:10px 14px}
 .crews b{font-weight:800}
 .crews .tip{background:var(--sun)}
+.caveat{background:var(--sun);border:2px solid var(--ink);border-radius:4px;padding:10px 14px;font-size:15px}
 .trad{font:700 26px/1.1 Caveat,cursive;color:var(--green);transform:rotate(-1.5deg);margin:6px 0 14px!important}
 #bigdate{cursor:pointer}
 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
@@ -243,6 +244,7 @@ function start(err){
 
 let ctx = {};
 async function findAddresses(raw){
+  ctx.fb = null;
   const postcode = raw.toUpperCase().replace(/\s+/g, ' ').trim();
   loading('Finding your council…');
   track('postcode_search');
@@ -284,6 +286,7 @@ function chooseAddress(){
   $('#bk').addEventListener('click', () => start());
   $('#af').addEventListener('submit', e => {
     e.preventDefault();
+    ctx.fb = null;
     const body = { postcode: ctx.postcode };
     for (const f of need) body[f] = $('#f_' + f).value;
     let label = ctx.postcode;
@@ -294,9 +297,9 @@ function chooseAddress(){
   });
 }
 
-async function runLookup(body){
+async function runLookup(body, msg){
   ctx.body = body;
-  loading('Asking your council for the Christmas dates…');
+  loading(msg || 'Asking your council for the Christmas dates…');
   const key = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
   const opts = { method:'POST', headers:{ 'Content-Type':'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) };
   try {
@@ -332,16 +335,48 @@ async function poll(lk){
   }
 }
 
+// Street part of a council address label, e.g. "15A EXAMPLE ROAD, TOWN" -> "example road"
+const streetOf = label => String(label || '').split(',')[0].toLowerCase()
+  .replace(/^(flat|apartment|apt|unit|maisonette)\s+\S+\s*/, '').replace(/^[\w\/-]*\d[\w\/-]*\s+/, '').trim();
+
+// Pick up to 3 other addresses: same road first, then nearest in the council's list
+function neighbours(){
+  const list = ctx.a?.candidates || [];
+  const at = list.findIndex(c => c.id === ctx.body?.property_id);
+  if (at < 0) return [];
+  const road = streetOf(list[at].label);
+  return list.map((c, i) => ({ ...c, d: Math.abs(i - at), same: road && streetOf(c.label) === road }))
+    .filter(c => c.id !== list[at].id)
+    .sort((x, y) => (y.same - x.same) || (x.d - y.d))
+    .slice(0, 3);
+}
+
+function tryNextNeighbour(){
+  const next = ctx.fb.queue.shift();
+  ctx.fb.tried++;
+  ctx.fb.current = next;
+  runLookup({ postcode: ctx.postcode, property_id: next.id }, `Your address didn't have dates, so trying a neighbour (${ctx.fb.tried} of ${ctx.fb.total})…`);
+}
+
 function problem(p){
+  const code0 = p.problem || '';
+  const canFallback = (code0 === 'property_dates_unavailable' || code0 === 'address_not_found') && ctx.body?.property_id;
+  if (canFallback && !ctx.fb) {
+    const q = neighbours();
+    if (q.length) { ctx.fb = { queue: q, tried: 0, total: q.length, original: ctx.label }; track('neighbour_fallback_start'); return tryNextNeighbour(); }
+  }
+  if (ctx.fb && canFallback && ctx.fb.queue.length) return tryNextNeighbour();
+  if (ctx.fb) { ctx.body = { postcode: ctx.postcode, property_id: '' }; track('neighbour_fallback_failed', { tried: ctx.fb.tried }); }
+  const triedNote = ctx.fb ? ` We also tried ${ctx.fb.tried} nearby address${ctx.fb.tried > 1 ? 'es' : ''} on your postcode, with no luck.` : '';
   const a = ctx.a || {};
   const link = p.council?.lookup_url || p.result?.council?.lookup_url || a.council?.lookup_url;
   const code = p.problem || '';
   const councilLink = link ? `<p><a href="${esc(link)}" target="_blank" rel="noopener"><b>Check your council's bin day page</b></a></p>` : '';
-  const neighbour = code === 'address_not_found' && a.postcode_representative === 'opt_in' && ctx.body && !ctx.body.allow_postcode_representative;
+  const neighbour = code === 'address_not_found' && a.postcode_representative === 'opt_in' && ctx.body?.property_id !== '' && !ctx.body?.allow_postcode_representative;
   let title, msg;
   if (code === 'property_dates_unavailable') {
     title = 'No dates for this one';
-    msg = "Your council lists this address but isn't publishing any bin dates for it right now. That's common for businesses, public buildings and some new homes. If it's your home, your council can fix its record. Trying it again won't change the answer, but a different address on the list might.";
+    msg = "Your council lists this address but isn't publishing any bin dates for it right now. That's common for businesses, public buildings and some new homes. If it's your home, your council can fix its record. Trying it again won't change the answer." + triedNote;
   } else if (code === 'address_not_found') {
     title = "Your council can't find that address";
     msg = (p.candidates || []).length ? 'Have another look at the list. It might be written slightly differently.' : 'Check the spelling, or try just the house number.';
@@ -351,7 +386,7 @@ function problem(p){
     msg = "We couldn't read it just now. Give it a little while and try again.";
   } else {
     title = "We couldn't get your dates";
-    msg = p.detail || "Your council's site didn't give us an answer.";
+    msg = (p.detail || "Your council's site didn't give us an answer.") + triedNote;
   }
   view(`<h2>${esc(title)}</h2><p>${esc(msg)}</p>${councilLink}
     ${neighbour ? `<p class="muted">Or use the dates from a neighbouring house on your postcode. Bins are usually collected along the whole street on the same day, but it's not guaranteed.</p>` : ''}
@@ -391,7 +426,9 @@ function tipDays(result){
 }
 
 function showResult(result, label){
-  const rep = result.address_match === 'postcode_representative';
+  const nb = ctx.fb?.current || null;
+  if (nb) { label = ctx.fb.original; track('neighbour_fallback_ok', { tried: ctx.fb.tried }); ctx.fb = null; }
+  const rep = result.address_match === 'postcode_representative' || !!nb;
   if (result.property_id && !result.provisional && !rep) store.set({ token: result.property_id.replace(/^p:/, ''), label: label || 'your address' });
   const { list, tip } = tipDays(result);
   const council = result.council || {};
@@ -404,6 +441,8 @@ function showResult(result, label){
     $('#re').addEventListener('click', () => start());
     return;
   }
+  const caveat = nb ? `<p class="caveat"><b>We've done our best.</b> Your council had no dates for your exact address, so these are for <b>${esc(nb.label)}</b>. If that's on your road, we can be pretty sure it's your day too.</p>`
+      : rep ? `<p class="small"><b>Heads up:</b> these are a neighbouring house's dates on your postcode. ${esc(result.notes || '')}</p>` : '';
   const n = daysTo(tip.last);
   track('tip_day_found', { days_to_tip_day: n, crews: list.length });
   const when = n === 0 ? "That's today!" : n === 1 ? "That's tomorrow." : `That's in ${n} days.`;
@@ -411,13 +450,13 @@ function showResult(result, label){
   view(`<p class="muted">${esc(label || '')}</p>
     <h2>Have a fiver ready on</h2>
     <p class="big" id="bigdate" title="Go on, tap it">${esc(nice(tip.last))}</p><p class="muted" style="margin-top:-6px">(go on, tap the date)</p>
+    ${caveat}
     <p><b>${when}</b> Last collection before Christmas. Bin dignity is on the line.</p>
     <p class="trad">Tipping the bin crew is a good old Christmas tradition. Let's not be the generation that binned it.</p>
     ${list.length > 1 ? `<ul class="crews">${list.map(c => `<li class="${c === tip ? 'tip' : ''}"><span>${esc(c.name)} crew</span><b>${esc(nice(c.last))}</b></li>`).join('')}</ul><p class="muted">Different crews? Catch each one on their last visit.</p>` : ''}
     <div class="actions"><button class="btn" id="cal">Add a reminder</button><button class="btn ghost" id="share">Share with a neighbour</button><button class="btn ghost" id="re">New search</button></div>
     <p id="msg" class="small" role="status"></p>
     ${partialNote}
-    ${rep ? `<p class="small"><b>Heads up:</b> these are a neighbouring house's dates on your postcode. ${esc(result.notes || '')}</p>` : ''}
     <p class="small">Dates from ${esc(council.name || 'your council')}${result.retrieved_at ? ', checked ' + esc(new Date(result.retrieved_at).toLocaleDateString('en-GB', { day:'numeric', month:'short' })) : ''}. Christmas schedules can change.${src ? ` <a href="${esc(src)}" target="_blank" rel="noopener">See your council's page</a>.` : ''}</p>`);
   $('#cal').addEventListener('click', () => calendar(list.length > 1 ? list : [tip]));
   $('#bigdate').addEventListener('click', confetti);

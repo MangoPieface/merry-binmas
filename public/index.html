@@ -3,13 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Merry Binmas</title>
+<title>Merry Binmas: when is my last bin day before Christmas?</title>
 <meta name="claude:search" content="An unofficial site that finds your last bin collection before Christmas from your postcode, so you can have a fiver or a card ready for the bin crew. Cheeky tone: bins put back neatly or lobbed at the wall. Looks like a two-colour risograph Christmas zine: red and green ink on paper, grain, a big headline and one postcode lookup. A Christmas tip reminder, bin day finder.">
-<meta name="description" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas tip. Find your last bin day before Christmas.">
+<meta name="description" content="Find your last black bin and recycling collection before Christmas from your postcode, and have a fiver ready for the bin crew. Free, unofficial, uses your council's own dates.">
+<link rel="canonical" href="https://merrybinmas.uk/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#f5f2ea">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Merry Binmas">
+<meta property="og:locale" content="en_GB">
+<meta property="og:image" content="https://merrybinmas.uk/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas tip.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Merry Binmas">
+<meta name="twitter:description" content="Find your last bin day before Christmas and have a fiver ready for the crew.">
+<meta name="twitter:image" content="https://merrybinmas.uk/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Merry Binmas","url":"https://merrybinmas.uk/","inLanguage":"en-GB"},{"@type":"WebApplication","name":"Merry Binmas","url":"https://merrybinmas.uk/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","description":"Find your last black bin and recycling collection before Christmas from your UK postcode, so you can tip your bin crew.","offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"areaServed":"GB"}]}</script>
 <meta property="og:title" content="Merry Binmas">
 <meta property="og:url" content="https://merrybinmas.uk">
 <meta property="og:description" content="Bins put back neatly, or lobbed at the wall? The difference is a Christmas tip. Find your last bin day before Christmas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&family=Caveat:wght@600;700&display=swap">
 <style>
 :root{color-scheme:light;--paper:#f5f2ea;--ink:#1d1c1a;--red:#e8352b;--green:#00845a;--pink:#ff6fae;--sun:#ffd23f;--soft:#5a5650}
@@ -152,16 +170,23 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px var(--sun)}
 footer{padding:18px 0 28px;font-size:14px;color:var(--soft)}
 footer .wrap{border-top:2px solid var(--ink);padding-top:14px;display:flex;gap:8px 24px;flex-wrap:wrap;justify-content:space-between}
 footer a{color:var(--ink)}
+.linkish{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
+.consent{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;max-width:560px;margin:0 auto;background:#fff;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--green);padding:14px 16px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;font-size:15px}
+.consent p{margin:0;flex:1 1 240px}
+.consent .btn{min-height:44px;padding:8px 16px;font-size:15px}
 </style>
 <footer><div class="wrap">
   <span>Merry Binmas is unofficial. Not run by any council, waste company or bin crew.</span>
   <span>Some councils limit gifts to crews, so a card works too. Real crews never knock asking for tips.</span>
   <span>Bin dates from your council via <a href="https://whenisbins.com">WhenIsBins</a>.</span>
+  <button class="linkish" id="cookies" type="button" hidden>Cookie choice</button>
 </div></footer>
 
+<noscript><p style="text-align:center;padding:16px">Merry Binmas needs JavaScript to look up your bin days.</p></noscript>
 <script>
 {
 const DEMO = false; // true = sample data, no network (for previews)
+const GA_ID = '';   // paste your Google Analytics measurement ID here, e.g. 'G-ABC123XYZ'. Empty = no analytics, no banner.
 const $ = s => document.querySelector(s);
 const tool = $('#tool');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,6 +245,7 @@ let ctx = {};
 async function findAddresses(raw){
   const postcode = raw.toUpperCase().replace(/\s+/g, ' ').trim();
   loading('Finding your council…');
+  track('postcode_search');
   try {
     const r = await api('/addresses?postcode=' + encodeURIComponent(postcode));
     if (r.status !== 200) return start(r.body?.detail || "We couldn't find that postcode. Check it and try again.");
@@ -350,6 +376,7 @@ function showResult(result, label){
     return;
   }
   const n = daysTo(tip.last);
+  track('tip_day_found', { days_to_tip_day: n, crews: list.length });
   const when = n === 0 ? "That's today!" : n === 1 ? "That's tomorrow." : `That's in ${n} days.`;
   const partialNote = result.date_completeness === 'next_only' ? `<p class="small">Your council only lists the next collection, so there may be a later one. Check closer to the day.</p>` : '';
   view(`<p class="muted">${esc(label || '')}</p>
@@ -386,10 +413,12 @@ function calendar(items){
   a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
   a.download = 'merry-binmas.ics';
   document.body.appendChild(a); a.click(); a.remove();
+  track('reminder_added');
   $('#msg').textContent = 'Reminder downloaded. Open it to add to your calendar. It nudges you at 7pm the evening before.';
 }
 
 async function share(){
+  track('share');
   const data = { title: 'Merry Binmas', text: "Bins put back neatly, or lobbed at the wall? Find your last bin day before Christmas.", url: location.origin };
   try {
     if (navigator.share) { await navigator.share(data); return; }
@@ -450,6 +479,34 @@ async function demoApi(path, opts){
     collections:[ { name:'Black bin', waste_type:'refuse', dates:[add(1), xm(3), add(20)].sort() },
                   { name:'Recycling', waste_type:'recycling', dates:[add(3), xm(10), add(25)].sort() },
                   { name:'Garden waste', waste_type:'garden', subscription_required:true, dates:[xm(2)] } ] } } };
+}
+
+// ---- analytics (only after a yes) ----
+const CKEY = 'mb-consent';
+const consent = { get(){ try { return localStorage.getItem(CKEY); } catch { return null; } }, set(v){ try { localStorage.setItem(CKEY, v); } catch {} } };
+function loadGA(){
+  if (!GA_ID || window.gtag) return;
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function(){ dataLayer.push(arguments); };
+  gtag('js', new Date());
+  gtag('config', GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+  const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_ID);
+  document.head.appendChild(sc);
+}
+const track = (name, params) => { try { if (window.gtag) gtag('event', name, params || {}); } catch {} };
+function askConsent(){
+  const old = document.querySelector('.consent'); if (old) old.remove();
+  const box = document.createElement('div'); box.className = 'consent'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Cookie choice');
+  box.innerHTML = '<p>Can this site count your visit with Google Analytics? No ads, no selling. Just how many people found their tip day.</p><button class="btn" id="cy">Yes, fine</button><button class="btn ghost" id="cn">No thanks</button>';
+  document.body.appendChild(box);
+  box.querySelector('#cy').addEventListener('click', () => { consent.set('yes'); box.remove(); loadGA(); });
+  box.querySelector('#cn').addEventListener('click', () => { consent.set('no'); box.remove(); });
+}
+if (GA_ID && !DEMO) {
+  $('#cookies').hidden = false;
+  $('#cookies').addEventListener('click', askConsent);
+  const c = consent.get();
+  if (c === 'yes') loadGA(); else if (c !== 'no') askConsent();
 }
 
 start();

@@ -46,3 +46,22 @@ From `result.collections[]`: skip `subscription_required` services (garden waste
 ## Preview mode
 
 Set `const DEMO = true;` in `public/index.html` to run on sample data with no network.
+
+## SEO
+
+- Title and description aimed at "last bin day before Christmas" searches
+- Canonical URL, robots meta, `robots.txt` (keeps `/api/` out) and `sitemap.xml`
+- Open Graph and Twitter card with `og.png` (1200×630) for link previews
+- `favicon.svg` and `apple-touch-icon.png`
+- JSON-LD structured data (WebSite + WebApplication)
+
+After launch, add the site to Google Search Console and submit `https://merrybinmas.uk/sitemap.xml`.
+
+## Google Analytics
+
+Paste your measurement ID into `GA_ID` near the top of the script in `public/index.html`, e.g. `const GA_ID = 'G-ABC123XYZ';`, then commit.
+
+- Nothing loads until a visitor taps "Yes, fine" on the small banner. "No thanks" is remembered.
+- Google signals and ad personalisation are switched off.
+- Events sent: `postcode_search`, `tip_day_found` (with `days_to_tip_day`), `reminder_added`, `share`.
+- Leave `GA_ID` empty and there is no banner and no tracking.

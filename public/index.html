@@ -295,6 +295,7 @@ function chooseAddress(){
 }
 
 async function runLookup(body){
+  ctx.body = body;
   loading('Asking your council for the Christmas dates…');
   const key = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
   const opts = { method:'POST', headers:{ 'Content-Type':'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) };
@@ -305,6 +306,7 @@ async function runLookup(body){
     }
     if (!r) throw 0;
     if (r.status === 429 || r.status === 503) { await sleep((r.retryAfter || 10) * 1000); r = await api('/lookups', opts); }
+    if (r.status === 422 && r.body?.problem) return problem(r.body);
     if (r.status !== 201 && r.status !== 200) return start(r.body?.detail || "Something went wrong. Try again in a minute.");
     poll(r.body);
   } catch { start("We couldn't reach the bin data just now. Try again in a minute."); }
@@ -316,7 +318,7 @@ async function poll(lk){
   while (true) {
     if (lk.progress?.message) { const p = $('#prog'); if (p) p.textContent = lk.progress.message; }
     if (lk.status === 'done' && lk.result) return showResult(lk.result, ctx.label);
-    if (lk.status === 'failed') return failed(lk);
+    if (lk.status === 'failed') return problem(lk);
     if (Date.now() - started > 5 * 60 * 1000) return start("Your council is being slow tonight. Try again later.");
     let wait = 5;
     const r = await api('/lookups/' + lk.id, { headers: etag ? { 'If-None-Match': etag } : {} }).catch(() => null);
@@ -330,12 +332,38 @@ async function poll(lk){
   }
 }
 
-function failed(lk){
-  const link = lk.council?.lookup_url || lk.result?.council?.lookup_url;
-  view(`<h2>We couldn't get your dates</h2>
-    ${errBox(lk.detail || "Your council's site didn't give us an answer.", link)}
-    <div class="actions" style="margin-top:14px"><button class="btn ghost" id="re">Try another address</button></div>`);
+function problem(p){
+  const a = ctx.a || {};
+  const link = p.council?.lookup_url || p.result?.council?.lookup_url || a.council?.lookup_url;
+  const code = p.problem || '';
+  const councilLink = link ? `<p><a href="${esc(link)}" target="_blank" rel="noopener"><b>Check your council's bin day page</b></a></p>` : '';
+  const neighbour = code === 'address_not_found' && a.postcode_representative === 'opt_in' && ctx.body && !ctx.body.allow_postcode_representative;
+  let title, msg;
+  if (code === 'property_dates_unavailable') {
+    title = 'No dates for this one';
+    msg = "Your council lists this address but isn't publishing any bin dates for it right now. That's common for businesses, public buildings and some new homes. If it's your home, your council can fix its record. Trying it again won't change the answer, but a different address on the list might.";
+  } else if (code === 'address_not_found') {
+    title = "Your council can't find that address";
+    msg = (p.candidates || []).length ? 'Have another look at the list. It might be written slightly differently.' : 'Check the spelling, or try just the house number.';
+    if ((p.candidates || []).length) { ctx.a = { ...a, required_input: 'property_id', candidates: p.candidates, candidates_source: 'council' }; }
+  } else if (code === 'council_site_maintenance' || code === 'council_site_unavailable') {
+    title = "Your council's website is having a lie down";
+    msg = "We couldn't read it just now. Give it a little while and try again.";
+  } else {
+    title = "We couldn't get your dates";
+    msg = p.detail || "Your council's site didn't give us an answer.";
+  }
+  view(`<h2>${esc(title)}</h2><p>${esc(msg)}</p>${councilLink}
+    ${neighbour ? `<p class="muted">Or use the dates from a neighbouring house on your postcode. Bins are usually collected along the whole street on the same day, but it's not guaranteed.</p>` : ''}
+    <div class="actions">
+      ${neighbour ? '<button class="btn" id="nb">Use a neighbour\'s dates</button>' : ''}
+      ${ctx.a && code !== 'council_site_maintenance' && code !== 'council_site_unavailable' ? '<button class="btn ghost" id="other">Pick a different address</button>' : ''}
+      <button class="btn ghost" id="re">New postcode</button>
+    </div>`);
+  if (neighbour) $('#nb').addEventListener('click', () => runLookup({ ...ctx.body, allow_postcode_representative: true }));
+  if ($('#other')) $('#other').addEventListener('click', chooseAddress);
   $('#re').addEventListener('click', () => start());
+  track('lookup_problem', { problem: code || 'unknown' });
 }
 
 async function fromSaved(saved){
@@ -363,7 +391,8 @@ function tipDays(result){
 }
 
 function showResult(result, label){
-  if (result.property_id && !result.provisional) store.set({ token: result.property_id.replace(/^p:/, ''), label: label || 'your address' });
+  const rep = result.address_match === 'postcode_representative';
+  if (result.property_id && !result.provisional && !rep) store.set({ token: result.property_id.replace(/^p:/, ''), label: label || 'your address' });
   const { list, tip } = tipDays(result);
   const council = result.council || {};
   const src = result.source_url || council.lookup_url;
@@ -388,6 +417,7 @@ function showResult(result, label){
     <div class="actions"><button class="btn" id="cal">Add a reminder</button><button class="btn ghost" id="share">Share with a neighbour</button><button class="btn ghost" id="re">New search</button></div>
     <p id="msg" class="small" role="status"></p>
     ${partialNote}
+    ${rep ? `<p class="small"><b>Heads up:</b> these are a neighbouring house's dates on your postcode. ${esc(result.notes || '')}</p>` : ''}
     <p class="small">Dates from ${esc(council.name || 'your council')}${result.retrieved_at ? ', checked ' + esc(new Date(result.retrieved_at).toLocaleDateString('en-GB', { day:'numeric', month:'short' })) : ''}. Christmas schedules can change.${src ? ` <a href="${esc(src)}" target="_blank" rel="noopener">See your council's page</a>.` : ''}</p>`);
   $('#cal').addEventListener('click', () => calendar(list.length > 1 ? list : [tip]));
   $('#bigdate').addEventListener('click', confetti);

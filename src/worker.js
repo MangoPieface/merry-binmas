@@ -31,6 +31,7 @@ export default {
         if (!body || typeof body !== "object") return json({ detail: "Bad request." }, 400);
         const clean = {};
         for (const k of LOOKUP_FIELDS) if (typeof body[k] === "string" && body[k].trim()) clean[k] = body[k].trim().slice(0, 120);
+        if (body.allow_postcode_representative === true) clean.allow_postcode_representative = true;
         if (!clean.postcode) return json({ detail: "Postcode missing." }, 400);
         const key = request.headers.get("Idempotency-Key") || crypto.randomUUID();
         return upstream(env, "/lookups", {

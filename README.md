@@ -74,7 +74,9 @@ After launch, add the site to Google Search Console and submit `https://merrybin
 
 ## Google Analytics
 
-Paste your measurement ID into `GA_ID` near the top of the script in `public/index.html`, e.g. `const GA_ID = 'G-ABC123XYZ';`, then commit.
+`GA_ID` near the top of the script in `public/index.html` is set to the Google Tag Manager container `GTM-P7JFSBCK`. A GA4 measurement ID (`G-…`) also works there.
+
+With GTM, add a **Google tag** with your GA4 `G-` ID inside the container (trigger: Initialization - All Pages) and publish it. The site pushes `dataLayer` events you can use as Custom Event triggers for GA4 Event tags.
 
 - Nothing loads until a visitor taps "Yes, fine" on the small banner. "No thanks" is remembered.
 - Google signals and ad personalisation are switched off.

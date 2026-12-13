@@ -201,7 +201,7 @@ footer a{color:var(--ink)}
 <script>
 {
 const DEMO = false; // true = sample data, no network (for previews)
-const GA_ID = '';   // paste your Google Analytics measurement ID here, e.g. 'G-ABC123XYZ'. Empty = no analytics, no banner.
+const GA_ID = 'GTM-P7JFSBCK';   // Google Tag Manager container ('GTM-…') or GA4 measurement ID ('G-…'). Empty = no analytics, no banner.
 const $ = s => document.querySelector(s);
 const tool = $('#tool');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -711,16 +711,27 @@ async function demoApi(path, opts){
 // ---- analytics (only after a yes) ----
 const CKEY = 'mb-consent';
 const consent = { get(){ try { return localStorage.getItem(CKEY); } catch { return null; } }, set(v){ try { localStorage.setItem(CKEY, v); } catch {} } };
+const IS_GTM = /^GTM-/.test(GA_ID);
+let analyticsOn = false;
 function loadGA(){
-  if (!GA_ID || window.gtag) return;
+  if (!GA_ID || analyticsOn) return;
+  analyticsOn = true;
   window.dataLayer = window.dataLayer || [];
   window.gtag = function(){ dataLayer.push(arguments); };
-  gtag('js', new Date());
-  gtag('config', GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
-  const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_ID);
+  const sc = document.createElement('script'); sc.async = true;
+  if (IS_GTM) {
+    // Google Tag Manager: the GA4 tag lives inside the container
+    dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    sc.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(GA_ID);
+  } else {
+    gtag('js', new Date());
+    gtag('config', GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_ID);
+  }
   document.head.appendChild(sc);
 }
-const track = (name, params) => { try { if (window.gtag) gtag('event', name, params || {}); } catch {} };
+// GTM gets plain dataLayer events (use them as Custom Event triggers); GA4 gets gtag events
+const track = (name, params) => { try { if (!analyticsOn) return; if (IS_GTM) dataLayer.push({ event: name, ...(params || {}) }); else gtag('event', name, params || {}); } catch {} };
 function askConsent(){
   const old = document.querySelector('.consent'); if (old) old.remove();
   const box = document.createElement('div'); box.className = 'consent'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Cookie choice');

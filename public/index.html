@@ -528,6 +528,7 @@ async function fromSaved(saved){
 function tipDays(result){
   const from = ymd(today), to = ymd(xmas);
   const crews = [];
+  const afters = [];
   let horizon = '';
   let shortService = false;
   for (const c of result.collections || []) {
@@ -536,7 +537,12 @@ function tipDays(result){
     if (all.length) horizon = all.at(-1) > horizon ? all.at(-1) : horizon;
     const ds = all.filter(d => d >= from && d < to);
     if (!all.some(d => d >= to) && result.date_completeness !== 'full_horizon') shortService = true;
-    if (!ds.length) continue;
+    if (!ds.length) {
+      // No visit left before Christmas: note the first one after, so people can catch that crew then
+      const nextAfter = all.find(d => d >= to);
+      if (nextAfter) afters.push({ name: c.name, type: c.waste_type, next: nextAfter });
+      continue;
+    }
     const last = ds.at(-1);
     // Known to be the last before Christmas if the council's dates reach past it, the calendar is complete,
     // or the next visit is within a week of Christmas (bins don't go more often than weekly).
@@ -545,11 +551,14 @@ function tipDays(result){
     crews.push({ name: c.name, type: c.waste_type, last, final });
   }
   // Group into two crews people recognise: black bin, and everything recycled
-  const groups = new Map();
-  for (const c of crews) {
+  const groupOf = c => {
     // Recycling words win, so "Black recycling box" counts as recycling, not black bin
     const txt = (c.type || '') + ' ' + (c.name || '');
-    const key = /non.?recycl/i.test(txt) || !/recycl|food|glass|paper|card|plastic|cans?\b|textile|batter(y|ies)/i.test(txt) ? 'Black bin' : 'Recycling';
+    return /non.?recycl/i.test(txt) || !/recycl|food|glass|paper|card|plastic|cans?\b|textile|batter(y|ies)/i.test(txt) ? 'Black bin' : 'Recycling';
+  };
+  const groups = new Map();
+  for (const c of crews) {
+    const key = groupOf(c);
     const g = groups.get(key) || { name: key, last: '', final: false, parts: [] };
     g.parts.push(c.name);
     if (c.last > g.last) { g.last = c.last; g.final = c.final; }
@@ -557,7 +566,16 @@ function tipDays(result){
     groups.set(key, g);
   }
   const list = [...groups.values()].sort((a, b) => a.last.localeCompare(b.last));
-  return { list, tip: list.at(-1) || null, horizon, shortService };
+  // Teams with no visit left before Christmas (only if the whole team has none)
+  const later = new Map();
+  for (const c of afters) {
+    const key = groupOf(c);
+    if (groups.has(key)) continue;
+    const g = later.get(key) || { name: key, next: c.next };
+    if (c.next < g.next) g.next = c.next;
+    later.set(key, g);
+  }
+  return { list, tip: list.at(-1) || null, horizon, shortService, later: [...later.values()] };
 }
 
 function showResult(result, label, quiet, fromStore){
@@ -573,7 +591,7 @@ function showResult(result, label, quiet, fromStore){
   ctx.last = { result, label, fromStore };
   const rep = result.address_match === 'postcode_representative';
   const exactish = !near && !rep && !result.provisional;
-  const { list, tip, horizon, shortService } = tipDays(result);
+  const { list, tip, horizon, shortService, later } = tipDays(result);
   const council = result.council || {};
   const src = result.source_url || council.lookup_url;
 
@@ -590,6 +608,7 @@ function showResult(result, label, quiet, fromStore){
   if (!tip) {
     const q = !near && ctx.body?.property_id ? neighbours() : [];
     view(`<h2>No dates before Christmas</h2>
+      ${later.length ? later.map(g => `<p>Your ${esc(g.name.toLowerCase())} collectors next come on <b>${esc(say(g.next))}</b>, after Christmas. A late thank you still counts.</p>`).join('') : ''}
       <p>Your council hasn't published a black bin or recycling date between now and the 25th${horizon ? ` (its dates run to ${esc(say(horizon))})` : ''}. That doesn't mean there isn't one.</p>
       ${caveats}${councilLinkHtml(src)}
       ${q.length ? `<p class="muted">Want us to try a few nearby addresses on your list? We'll label the answer clearly.</p>` : ''}
@@ -603,7 +622,7 @@ function showResult(result, label, quiet, fromStore){
   const when = n === 0 ? "That's today!" : n === 1 ? "That's tomorrow." : `That's in ${n} days.`;
   view(`<p class="muted">${esc(label || '')}</p>
     <h2>${tip.final ? 'Have a fiver ready on' : 'Have a fiver ready from'}</h2>
-    <p class="big" id="bigdate" title="Go on, tap it">${esc(say(tip.last))}</p><p class="muted" style="margin-top:-6px">(go on, tap the date)</p>
+    <p class="big" id="bigdate" title="Go on, tap it">${esc(say(tip.last))}</p><p class="muted" style="margin-top:-6px">${list.length === 1 ? `for your ${esc(tip.name.toLowerCase())} collectors · ` : ''}(go on, tap the date)</p>
     ${caveats}
     ${tip.final ? `<p><b>${when}</b> Last collection before Christmas. Bin dignity is on the line.</p>`
       : `<p><b>${when}</b> That's the next visit your council has told us about. It only shares a date or two ahead, so there could be another before Christmas. Hedge your bets: fiver by the door from then until the 24th.</p>`}
@@ -611,6 +630,7 @@ function showResult(result, label, quiet, fromStore){
     <p class="trad">Tipping your refuse collectors is a good old Christmas tradition. Let's not be the generation that binned it.</p>
     <p class="muted">Money tight this year? No fiver needed. A card, a cuppa or a proper thank you on the doorstep means a lot too.</p>
     ${list.length > 1 || !tip.final ? `<ul class="crews">${list.map(c => `<li class="${c === tip ? 'tip' : ''}"><span>${esc(c.name)} collectors<small>${c.final ? 'last visit before Christmas' : 'next visit, maybe another'}${c.parts.length > 1 || c.parts[0] !== c.name ? ' · ' + esc(c.parts.join(', ')) : ''}</small></span><b>${esc(say(c.last))}</b></li>`).join('')}</ul>${list.length > 1 ? '<p class="muted">Different teams? Catch each one on their last visit.</p>' : ''}` : ''}
+    ${later.length ? later.map(g => `<p class="caveat">Your <b>${esc(g.name.toLowerCase())} collectors</b> don't come again until <b>${esc(say(g.next))}</b>, after Christmas. Missed them? A late thank you still counts.</p>`).join('') : ''}
     <div class="actions"><button class="btn" id="cal">Add a reminder</button><button class="btn ghost" id="share">Share with a neighbour</button><button class="btn ghost" id="re">New search</button></div>
     ${exactish && result.property_id && !fromStore ? `<p class="small"><button class="linkish" id="keep" type="button">Remember this address on this device</button></p>` : ''}
     ${result.calendar_url ? `<p class="small"><a href="${esc(result.calendar_url)}" target="_blank" rel="noopener">Subscribe to all your bin days</a> in your calendar app.</p>` : ''}

@@ -427,7 +427,12 @@ async function poll(lk){
   let etag = null;
   while (true) {
     if (lk.progress?.message) { const p = $('#prog'); if (p) p.textContent = lk.progress.message; }
-    if (lk.status === 'done' && lk.result) return showResult(lk.result, ctx.label);
+    if (lk.status === 'done' && lk.result) {
+      const noneLeft = !(lk.result.collections || []).some(c => (c.dates || []).some(d => d >= ymd(today)));
+      if (noneLeft && !ctx.relooked && ctx.body) { ctx.relooked = true; track('relook_no_dates'); return runLookup(ctx.body, "Your council's dates have moved on. Checking for new ones…"); }
+      ctx.relooked = false;
+      return showResult(lk.result, ctx.label);
+    }
     if (lk.status === 'failed') return lookupProblem(lk);
     if (Date.now() - started > 5 * 60 * 1000) return start('Your council is being slow tonight. Try again later.');
     let wait = 5;
@@ -602,6 +607,10 @@ function showResult(result, label, quiet, fromStore){
   else if (result.address_match === 'street') notes.push('Matched to your street, not your exact address.');
   else if (result.address_match === 'postcode') notes.push('Matched to your postcode, not your exact address.');
   if (result.date_confidence === 'council_projection') notes.push('Your council gives a usual collection day. The date is worked out from that.');
+  const checked = result.retrieved_at ? new Date(result.retrieved_at) : null;
+  const checkedBefore = checked && ymd(checked) < ymd(today);
+  if (result.date_completeness === 'next_only' && checkedBefore && list.some(g => g.last === ymd(today)))
+    notes.push(`<b>Collection day today.</b> Your council only shares the next date, and this was last checked on ${esc(checked.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}. If they've already been, check back tomorrow and the following date should show.`);
   if (result.notes) notes.push(esc(result.notes));
   const caveats = notes.map(t => `<p class="caveat">${t}</p>`).join('');
 

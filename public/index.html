@@ -547,7 +547,9 @@ function tipDays(result){
   // Group into two crews people recognise: black bin, and everything recycled
   const groups = new Map();
   for (const c of crews) {
-    const key = /refuse|residual|general|rubbish|black|landfill|non.?recycl/i.test(c.type + ' ' + c.name) ? 'Black bin' : 'Recycling';
+    // Recycling words win, so "Black recycling box" counts as recycling, not black bin
+    const txt = (c.type || '') + ' ' + (c.name || '');
+    const key = /non.?recycl/i.test(txt) || !/recycl|food|glass|paper|card|plastic|cans?\b|textile|batter(y|ies)/i.test(txt) ? 'Black bin' : 'Recycling';
     const g = groups.get(key) || { name: key, last: '', final: false, parts: [] };
     g.parts.push(c.name);
     if (c.last > g.last) { g.last = c.last; g.final = c.final; }
